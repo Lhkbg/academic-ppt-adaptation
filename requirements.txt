@@ -1,0 +1,16 @@
+# Academic PPT Intelligence dependencies
+# Python 3.9+ recommended (tested on 3.14)
+python-pptx>=1.0.0
+python-docx>=1.1.0
+lxml>=4.9
+Pillow>=9.0
+jsonschema>=4.0
+pytest>=7.0          # tests only
+
+# Optional: faster PDF extraction/render and embedded-image extraction.
+# PyMuPDF>=1.24
+
+# External tools (not pip packages):
+#   Poppler: pdftotext, pdftoppm  — required for PDF text and page rendering
+#   LibreOffice (soffice) or Microsoft PowerPoint (Windows COM) — for PPTX -> PDF
+#   Arial/Calibri, Microsoft YaHei / SimSun, or the fonts named by the template — for accurate text measurement

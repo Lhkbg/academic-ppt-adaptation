@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local/schemas/task.schema.json",
+  "title": "Task configuration",
+  "type": "object",
+  "required": ["run_id", "mode", "paper", "template", "duration_minutes", "language", "created_at"],
+  "properties": {
+    "run_id": {"type": "string", "minLength": 1},
+    "mode": {"enum": ["interactive", "autonomous", "strict"]},
+    "paper": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string"},
+        "original_name": {"type": "string"},
+        "format": {"enum": ["pdf", "docx", "doc"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0}
+      }
+    },
+    "template": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string"},
+        "original_name": {"type": "string"},
+        "format": {"enum": ["pptx", "potx"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0}
+      }
+    },
+    "task_brief": {"type": ["string", "null"]},
+    "duration_minutes": {"type": "number", "exclusiveMinimum": 0},
+    "language": {"type": "string", "minLength": 2},
+    "audience": {"type": "string"},
+    "citation_style": {"type": "string"},
+    "title": {"type": ["string", "null"]},
+    "author": {"type": ["string", "null"]},
+    "slide_count_range": {
+      "type": "object",
+      "properties": {"min": {"type": ["integer", "null"]}, "max": {"type": ["integer", "null"]}}
+    },
+    "constraints": {"type": "object"},
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_repairs": {"type": "integer", "minimum": 0, "maximum": 3},
+        "min_body_pt": {"type": "number", "minimum": 6},
+        "min_title_pt": {"type": "number", "minimum": 8},
+        "min_figure_width_in": {"type": "number", "minimum": 0},
+        "min_figure_dpi": {"type": "number", "minimum": 0},
+        "overlap_area_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+        "require_render": {"type": "boolean"}
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["item", "value", "reason"],
+        "properties": {"item": {"type": "string"}, "value": {}, "reason": {"type": "string"}, "stage": {"type": "string"}}
+      }
+    },
+    "created_at": {"type": "string"}
+  },
+  "additionalProperties": true
+}

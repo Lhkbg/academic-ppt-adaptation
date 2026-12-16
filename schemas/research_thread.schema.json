@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local/schemas/research_thread.schema.json",
+  "title": "Research thread",
+  "type": "object",
+  "required": ["paper_title", "background", "problem", "motivation", "research_questions", "methods",
+               "experiments", "key_results", "limitations", "conclusions", "open_questions"],
+  "properties": {
+    "paper_title": {"type": "string"},
+    "document": {"type": "string"},
+    "generated_at": {"type": "string"},
+    "language": {"type": "string"},
+    "metadata": {"type": "object"},
+    "missing_sections": {"type": "array", "items": {"type": "string"}},
+    "figures": {"type": "array", "items": {"type": "object"}}
+  },
+  "patternProperties": {
+    "^(background|problem|motivation|research_questions|methods|experiments|key_results|discussion|limitations|conclusions|open_questions)$": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "evidence_ids"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}},
+          "source": {"type": ["object", "string", "null"]},
+          "interpretation": {"type": "string"}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

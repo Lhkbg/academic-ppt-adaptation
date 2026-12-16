@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local/schemas/audit.schema.json",
+  "title": "Audit result",
+  "type": "object",
+  "required": ["audit", "generated_at", "summary", "checks"],
+  "properties": {
+    "audit": {"type": "string"},
+    "generated_at": {"type": "string"},
+    "deck": {"type": ["string", "null"]},
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed", "warnings", "status"],
+      "properties": {
+        "total": {"type": "integer", "minimum": 0},
+        "passed": {"type": "integer", "minimum": 0},
+        "failed": {"type": "integer", "minimum": 0},
+        "warnings": {"type": "integer", "minimum": 0},
+        "skipped": {"type": "integer", "minimum": 0},
+        "critical": {"type": "integer", "minimum": 0},
+        "status": {"enum": ["pass", "warn", "fail", "skipped"]}
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "status"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"enum": ["pass", "fail", "warn", "skipped", "info"]},
+          "severity": {"enum": ["critical", "major", "minor", "info"]},
+          "message": {"type": "string"},
+          "details": {}
+        },
+        "additionalProperties": true
+      }
+    },
+    "metrics": {"type": "object"}
+  },
+  "additionalProperties": true
+}
