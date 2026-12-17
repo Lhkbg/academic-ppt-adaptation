@@ -65,6 +65,9 @@ def test_result_json_and_content_dedupe(pipeline_output):
         out / "presentation" / "final.pptx")
     assert any(it["sources"] for s in r["evidence_mapping"] for it in s["items"])
     assert isinstance(r["uncertainty"], list) and isinstance(r["changes"], dict)
+    assert all(isinstance(rp, dict) for rp in r["changes"]["repairs"])
+    assert all(rp.get("round") is not None and (rp.get("action") or rp.get("strategy"))
+               for rp in r["changes"]["repairs"])
     plan = read_json(out / "analysis" / "slide_plan.json")
     by_role = {}
     for s in plan["slides"]:
@@ -126,6 +129,50 @@ def test_run_case_missing_inputs_writes_failed_result(tmp_path):
     r = read_json(out / "result.json")
     assert r["status"] == "failed" and "Missing required input" in r["error"]
     assert r["uncertainty"] and r["uncertainty"][0]["type"] == "run_error"
+
+
+def test_run_case_pipeline_crash_is_failed_not_stale_pass(fixture_paths, tmp_path, monkeypatch):
+    import run_case as run_case_mod
+    from run_case import main as run_case_main
+
+    inp = tmp_path / "input"
+    inp.mkdir()
+    shutil.copyfile(fixture_paths["paper"], inp / "paper.pdf")
+    shutil.copyfile(fixture_paths["template"], inp / "template.pptx")
+    write_json(inp / "case.json", {"case_id": "crash-case-001",
+                                   "inputs": {"paper": "paper.pdf", "template": "template.pptx"}})
+    out = tmp_path / "output"
+    # Simulate stale outputs from an earlier successful run in the same directory.
+    write_json(out / "audit" / "audit_report.json", {"overall_status": "pass"})
+    write_json(out / "result.json", {"status": "pass", "case_id": "old-case"})
+
+    monkeypatch.setattr(run_case_mod.run_mod, "main", lambda argv: 2)
+    rc = run_case_main(["--input-dir", str(inp), "--output", str(out),
+                        "--work-dir", str(tmp_path / "work"), "--render-backend", "none"])
+    assert rc == 1
+    r = read_json(out / "result.json")
+    assert r["case_id"] == "crash-case-001"
+    assert r["status"] == "failed"
+    assert "exit code 2" in (r.get("error") or "")
+    assert not (out / "audit" / "audit_report.json").exists()
+
+
+def test_copy_outputs_clears_stale_files_and_workdirs_are_case_scoped(tmp_path):
+    from run_case import _case_workdir_name, _copy_outputs
+
+    src = tmp_path / "pipeline"
+    (src / "audit").mkdir(parents=True)
+    (src / "presentation").mkdir(parents=True)
+    write_json(src / "audit" / "audit_report.json", {"overall_status": "pass"})
+    (src / "presentation" / "final.pptx").write_bytes(b"fresh")
+    out = tmp_path / "out"
+    write_json(out / "audit" / "audit_report.json", {"overall_status": "fail"})
+    (out / "old_note.txt").write_text("stale", encoding="utf-8")
+    _copy_outputs(src, out)
+    assert read_json(out / "audit" / "audit_report.json")["overall_status"] == "pass"
+    assert not (out / "old_note.txt").exists()
+    assert (out / "result.pptx").read_bytes() == b"fresh"
+    assert _case_workdir_name("case-a") != _case_workdir_name("case-b")
 
 
 def test_pipeline_resume_reuses_unchanged_stages(pipeline_output):

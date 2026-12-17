@@ -11,6 +11,7 @@ a structured result.json with case_id, page-level evidence mapping, verification
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -221,13 +222,26 @@ def _case_id(case: dict, case_path: Path, input_dir: Path):
     return input_dir.name or "case"
 
 
+def _case_workdir_name(case_id: str) -> str:
+    """Per-case pipeline work directory so several cases can share one container safely."""
+    raw = str(case_id or "case")
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", raw)[:48].strip("_") or "case"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+    return f"pipeline_run_{slug}_{digest}"
+
+
 def _copy_outputs(pipeline_dir: Path, output_dir: Path):
     output_dir.mkdir(parents=True, exist_ok=True)
-    # Avoid stale previews when a repeat run produces fewer slides.
-    for sub in ("render", "preview"):
-        target = output_dir / sub
-        if target.exists():
-            shutil.rmtree(target, ignore_errors=True)
+    # Start from a clean output directory. A repeat run in the same container must not leave
+    # stale audit reports or previews from an earlier run/case for result.json to read.
+    for child in list(output_dir.iterdir()):
+        try:
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                child.unlink()
+        except OSError:
+            pass
     if pipeline_dir.exists():
         shutil.copytree(pipeline_dir, output_dir, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns(".render_tmp*", "*.tmp"))
@@ -312,7 +326,7 @@ def main(argv=None) -> int:
             return 1
 
         constraints = extract_constraints(case, task_text)
-        pipeline_dir = work_dir / "pipeline_run"
+        pipeline_dir = work_dir / _case_workdir_name(case_id)
         if args.force and pipeline_dir.exists():
             shutil.rmtree(pipeline_dir, ignore_errors=True)
         argv_run = [
@@ -332,12 +346,22 @@ def main(argv=None) -> int:
         if args.debug:
             argv_run += ["--debug"]
         case_meta["pipeline_argv"] = argv_run
+        rc = 2
         try:
             rc = run_mod.main(argv_run)
+        except SystemExit as exc:  # argparse errors or explicit exits from the pipeline entry
+            code = exc.code if isinstance(exc.code, int) else 2
+            rc = code
+            if code not in (0, 1):
+                error = f"pipeline exited via SystemExit({exc.code!r})"
         except Exception as exc:
             error = f"pipeline exception: {type(exc).__name__}: {exc}"
             if args.debug:
                 error += "\n" + traceback.format_exc()[-2000:]
+        if error is None and rc not in (0, 1):
+            # run.py returns 1 for a completed run whose structured audit is fail (the report
+            # exists); any other non-zero code means the pipeline stopped before finishing.
+            error = f"pipeline stopped with exit code {rc} before completing an audit report"
 
         _copy_outputs(pipeline_dir, output_dir)
         status_override = None

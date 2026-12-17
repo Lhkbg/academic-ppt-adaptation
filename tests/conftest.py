@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import shutil
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -16,10 +18,25 @@ for p in (str(SCRIPTS), str(FIXTURES)):
 
 import make_fixture  # noqa: E402
 
-# Workspace-local scratch area. pytest's built-in tmp_path relies on the OS temp directory,
-# which may be read-only under sandboxed execution; these fixtures use a writable folder
-# next to the tests instead. Both fixture names shadow pytest's built-ins deliberately.
-WORK_BASE = ROOT / ".test_work"
+# Scratch area for fixtures. Prefer the OS temp directory; pytest's built-in tmp_path depends
+# on it too, but under restricted sandboxes it can be read-only, in which case fall back to a
+# writable folder next to the tests. Both fixture names shadow pytest's built-ins deliberately.
+def _pick_work_base() -> Path:
+    override = os.environ.get("ACADEMIC_PPT_TEST_WORK")
+    if override:
+        return Path(override)
+    candidate = Path(tempfile.gettempdir()) / "academic-ppt-adaptation-tests"
+    try:
+        candidate.mkdir(parents=True, exist_ok=True)
+        probe = candidate / f".probe_{uuid.uuid4().hex[:6]}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return candidate
+    except OSError:
+        return ROOT / ".test_work"
+
+
+WORK_BASE = _pick_work_base()
 
 
 def _new_work_dir(prefix: str) -> Path:

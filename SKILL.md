@@ -31,12 +31,20 @@ python -c "import pptx, docx, lxml, PIL, jsonschema; print('ok')"
 
 脚本使用 Skill 相对路径（`scripts/...`、`schemas/...`、`references/...`）。不要把本机绝对路径写进交付物。
 
+本文所有命令均假定**当前目录是 Skill 根目录**（即包含 `SKILL.md` 与 `scripts/` 的目录）。不确定时先切换或使用绝对路径：
+
+```bash
+cd <Skill 根目录>        # 例如 /skills/academic-ppt-adaptation
+python3 scripts/run_case.py --help    # Linux 若无 python 命令则用 python3
+# 不想切换目录时：python3 <Skill 根目录>/scripts/run_case.py ...
+```
+
 ## 平台运行时入口（`/input/case.json` + `task.md`）
 
 当评测环境按挑战约定提供 `/input/case.json`、`/input/task.md` 时，直接运行平台适配入口，不手工猜文件名，也不要重新生成案例或预制答案：
 
 ```bash
-python scripts/run_case.py \
+python3 scripts/run_case.py \
   --input-dir /input --output /app/output --work-dir /app/work/academic_ppt \
   --render-backend auto --dpi 120
 ```
@@ -45,6 +53,7 @@ python scripts/run_case.py \
 - 输出 `/app/output/result.json`（schema `academic-ppt-result/1.0`）：`case_id`、`status`、`primary_result`、`slides`、`evidence_mapping`（逐页文本/图表 → 证据 ID → 页码/章节/摘录）、`artifacts`（含哈希）、`verification`（硬门槛与四项审计）、`uncertainty`、`changes`（修复/删除示例页/回退记录）、`input`、`output_contract`。若 `output_contract` 声明必填字段，会在顶层镜像同名字段；无法映射的字段为 `null` 并记入 `metadata.contract_fields_unfilled`。
 - 同时生成 `/app/output/result.pptx` 与 `result.pdf`（导出可用时），PNG 预览在 `render/` 与 `preview/`；证据库、计划、审计与讲稿保留在输出目录，便于复核。
 - 缺输入、解析错误或流水线异常也会写 `result.json`（`status=failed`，附 `error`/`uncertainty`）并返回 1；流水线已产出结构化结果但审计为 `warn/fail` 时仍写完整 `result.json` 并返回 0，不把审计失败伪装成运行崩溃，也不把未验证项写成通过。
+- `/app/output` 每次运行会被清空后重建，重复运行不会读到上一次的旧审计或旧预览；多个案例共用 `--work-dir` 时各案例使用独立的工作子目录。
 - 预算参考：默认确定性路径通常一次脚本调用即可完成（论文+模板→PPTX/PDF/PNG/result.json）；优先读取 `result.json` 与 `audit_report.md`，不要反复渲染或遍历全部中间 JSON。900 秒内导出失败至多重试一次，仍失败则切换无导出后端并如实标记导出未验证。
 
 ## 总体流程（必须按阶段执行）

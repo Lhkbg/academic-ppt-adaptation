@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from build_deck import _contain_rect
+import json
+
+from build_deck import _contain_rect, build_deck
 from font_tools import FontMeasurer
 from plan_slides import plan_from_thread
+import make_fixture
 
 
 def test_contain_rect_preserves_aspect_and_centers():
@@ -47,6 +50,34 @@ def test_plan_from_thread_generates_core_roles_and_limitations():
         for it in s["content"]:
             assert it.get("evidence_ids") is not None
         assert s.get("speaker_notes", {}).get("script")
+
+
+def test_title_only_layout_keeps_body_with_recorded_fallback(tmp_path):
+    """A layout with a title but no body placeholder must not drop the planned content."""
+    from pptx import Presentation
+
+    tpl = tmp_path / "template.pptx"
+    make_fixture.make_template(tpl)
+    plan = {
+        "meta": {"paper_title": "Fallback Repro"},
+        "slides": [{
+            "slide_id": "s1", "role": "content", "title": "Title Only Layout",
+            "layout_requirements": {"preferred_layout": "Title Only"},
+            "content": [{"text": "UNIQUE_BODY_SENTENCE must stay on the slide", "evidence_ids": ["E001"]}],
+            "visuals": [],
+            "speaker_notes": {"script": "notes"},
+        }],
+    }
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    res = build_deck(tpl, plan_path, None, tmp_path / "out.pptx", None, None, None,
+                     tmp_path / "out.build.json")
+    rec = res["manifest"]["slides"][0]
+    assert rec["layout_name"] == "Title Only"
+    assert any("no body placeholder" in a for a in rec["layout_adaptations"])
+    prs = Presentation(str(tmp_path / "out.pptx"))
+    texts = [shp.text_frame.text for shp in prs.slides[0].shapes if shp.has_text_frame]
+    assert any("UNIQUE_BODY_SENTENCE" in t for t in texts)
 
 
 def test_plan_without_limitations_adds_explicit_meta_statement():

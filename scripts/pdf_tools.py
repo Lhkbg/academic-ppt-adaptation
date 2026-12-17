@@ -43,6 +43,7 @@ def _clean_pdf_pages(text: str) -> list[str]:
 
 
 def pdf_page_texts(pdf) -> list[str]:
+    """Page texts, using PyMuPDF when present, else Poppler's pdftotext."""
     pdf = str(pdf)
     if fitz is not None:
         try:
@@ -410,7 +411,11 @@ def export_pptx_to_pdf(pptx, pdf, backend: str = "auto", timeout: int = 300) -> 
                 errors.append("libreoffice not found")
                 continue
             with _temp_in(Path(pdf).parent) as td:
-                rec = run_cmd([exe, "--headless", "--norestore", "--convert-to", "pdf", "--outdir", td, pptx], timeout=timeout)
+                # Private user profile: works when HOME is read-only/absent and avoids lock
+                # contention between concurrent LibreOffice conversions in shared sandboxes.
+                profile_uri = (Path(td) / "lo_profile").resolve().as_uri()
+                rec = run_cmd([exe, "-env:UserInstallation=" + profile_uri, "--headless", "--norestore",
+                               "--convert-to", "pdf", "--outdir", td, pptx], timeout=timeout)
                 out = Path(td) / (Path(pptx).stem + ".pdf")
                 if rec["returncode"] == 0 and out.exists():
                     shutil.copyfile(out, pdf)

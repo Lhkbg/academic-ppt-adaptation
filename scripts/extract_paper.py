@@ -148,6 +148,24 @@ def _extract_meta(pages: list[dict]) -> dict:
     return {"title_guess": title, "authors_guess": authors}
 
 
+def _continues_sentence(prev: str, nxt: str) -> bool:
+    """True when ``nxt`` continues an unterminated ``prev`` fragment.
+
+    PyMuPDF blocks can break one sentence across two blocks (e.g. "... may fail" /
+    "on data from another scanner ..."). Merging them keeps claim boundaries aligned
+    with sentences instead of emitting a lowercase fragment as a separate claim.
+    """
+    p = (prev or "").rstrip()
+    n = (nxt or "").lstrip()
+    if not p or not n:
+        return False
+    if p[-1] in ".!?。！？:：;；":
+        return False
+    if n[0] in "\"')]}":
+        return True
+    return n[0].islower() or n[0] in ",;"
+
+
 def _build_sections(pages: list[dict], doc_meta: dict) -> tuple[list[dict], list[dict]]:
     """Split page blocks into heading/paragraph elements, then into sections."""
     elements = []
@@ -199,8 +217,12 @@ def _build_sections(pages: list[dict], doc_meta: dict) -> tuple[list[dict], list
             current = {"name": _clean_heading(h), "heading": h, "number": num_m.group(1) if num_m else None,
                        "category": cat, "start_page": el["page"], "end_page": el["page"], "paragraphs": []}
         else:
-            current["paragraphs"].append({
-                "paragraph": el["paragraph"], "page": el["page"], "text": el["text"], "bbox": el.get("bbox")})
+            paras = current["paragraphs"]
+            if paras and paras[-1].get("page") == el["page"] and _continues_sentence(paras[-1]["text"], el["text"]):
+                paras[-1]["text"] = normalize_ws(paras[-1]["text"] + " " + el["text"])
+            else:
+                paras.append({
+                    "paragraph": el["paragraph"], "page": el["page"], "text": el["text"], "bbox": el.get("bbox")})
     if current["paragraphs"]:
         current["end_page"] = current["paragraphs"][-1]["page"]
         sections.append(current)

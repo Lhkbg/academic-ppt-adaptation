@@ -573,14 +573,27 @@ def build_deck(template_path, plan_path, profile_path, output_path, evidence_pat
                 _set_text(text_phs[0], content_items)
                 filled_text_phs.append(text_phs[0])
             # If there are two text placeholders but content is small, second stays empty -> removed below.
-        elif content_items and not title_shape:
-            # no body placeholder: controlled fallback text box inside safe region
+        elif content_items:
+            # No usable text placeholder on this layout (e.g. Title Only / picture-only layouts).
+            # Planned content must never be dropped silently: fall back to a controlled text box
+            # in the safe content region and record the adaptation. If a picture placeholder will
+            # take part of the region, narrow the text box so both fit without overlapping.
             area = _topic_area(slide, layout, profile)
+            if picture_ph_used is not None:
+                try:
+                    gap = int(0.18 * EMU_PER_INCH)
+                    pl, pt = int(picture_ph_used.left), int(picture_ph_used.top)
+                    if pl >= area["left"] + area["width"] * 0.35:
+                        area["width"] = max(int(2.0 * EMU_PER_INCH), pl - gap - area["left"])
+                    elif pt >= area["top"] + area["height"] * 0.35:
+                        area["height"] = max(int(1.2 * EMU_PER_INCH), pt - gap - area["top"])
+                except Exception:
+                    pass
             tb = slide.shapes.add_textbox(area["left"], area["top"], area["width"], area["height"])
             tb.name = "Body Text Fallback"
             _set_text(tb, content_items)
             filled_text_phs.append(tb)
-            rec["layout_adaptations"].append("no body placeholder on layout; text box added in safe area")
+            rec["layout_adaptations"].append("no body placeholder on layout; text box added in safe content area")
 
         # If picture placeholder exists but no visual -> remove it later
         # Image layout when no picture placeholder and a visual exists:

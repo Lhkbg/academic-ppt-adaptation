@@ -153,13 +153,18 @@ def collect_result(output_dir, case_meta: dict | None = None, status_override: s
     repair_rounds = report.get("repair_rounds")
     if repair_rounds is None:
         repair_rounds = repair_history.get("rounds", [])
+    repair_items = repair_history.get("repairs")
+    if not isinstance(repair_items, list):
+        repair_items = []
     changes = {
         "template_sample_slides_removed": len(build_manifest.get("removed_template_slides") or []),
         "repair_rounds": len(repair_rounds or []),
         "repairs": [
-            {"round": r.get("round"), "action": r.get("action"), "slide": r.get("slide"),
-             "detail": r.get("detail")} for r in (repair_history.get("rounds") or [])
-        ] if isinstance(repair_history.get("rounds"), list) else [],
+            {"round": r.get("round"), "issue": r.get("issue"), "strategy": r.get("strategy"),
+             "action": r.get("action"), "slide": r.get("slide"), "status": r.get("status"),
+             "detail": r.get("detail")}
+            for r in repair_items if isinstance(r, dict)
+        ],
         "build_fallbacks": build_manifest.get("fallbacks") or [],
         "build_warnings": build_manifest.get("warnings") or [],
     }
